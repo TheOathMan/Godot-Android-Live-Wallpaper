@@ -71,10 +71,8 @@ class LiveWallpaperService : WallpaperService() {
             Logwp("[Engine$engineRun] onCreate")
 
             super.onCreate(surfaceHolder)
-            if (engineRun == 1) {
-                mGodotWallpaper?.onCreate()
-                mGodotWallpaper?.InitNativeEngine()
-            }
+            mGodotWallpaper?.onCreate()
+            mGodotWallpaper?.InitNativeEngine()
         }
 
         override fun onSurfaceCreated(surfaceHolder: SurfaceHolder) {
@@ -82,11 +80,7 @@ class LiveWallpaperService : WallpaperService() {
             super.onSurfaceCreated(surfaceHolder)
             mSurfaceHolder = surfaceHolder
             mGodotWallpaper?.SetSurfaceHolder(mSurfaceHolder!!)
-            if (engineRun == 1) {
-                mGodotWallpaper?.InitRenderView()
-                return
-            }
-            mGodotWallpaper?.SurfaceUpdated()
+            mGodotWallpaper?.InitRenderView()
         }
 
         override fun onSurfaceChanged(
@@ -283,10 +277,13 @@ class LiveWallpaper(godot: Godot) : GodotPlugin(godot) {
     @UsedByGodot
     @Suppress("unused")
     fun isLiveWallpaperInUse(): Boolean {
-        val currentActivity = activity ?: return false
-        val wallpaperManager = WallpaperManager.getInstance(currentActivity)
-        val currentWallpaperService = wallpaperManager.wallpaperInfo
-        return currentWallpaperService?.packageName == currentActivity.packageName
+        val currentContext = activity ?: LiveWallpaperService.getInstance()
+        if (currentContext != null) {
+            val wallpaperManager = WallpaperManager.getInstance(currentContext)
+            val currentWallpaperService = wallpaperManager.wallpaperInfo
+            return currentWallpaperService?.packageName == currentContext.packageName
+        }
+        return false
     }
 
     @UsedByGodot
@@ -298,8 +295,8 @@ class LiveWallpaper(godot: Godot) : GodotPlugin(godot) {
     @UsedByGodot
     @Suppress("FunctionName", "unused")
     fun ResetToDefaultWallpaper() {
-        val currentActivity = activity ?: return
-        val wallpaperManager = WallpaperManager.getInstance(currentActivity)
+        val currentContext = activity ?: LiveWallpaperService.getInstance() ?: return
+        val wallpaperManager = WallpaperManager.getInstance(currentContext)
         try {
             wallpaperManager.clear(FLAG_LOCK or FLAG_SYSTEM)
         } catch (e: Exception) {

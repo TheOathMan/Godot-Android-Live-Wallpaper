@@ -9,58 +9,66 @@ import org.godotengine.godot.GodotHost
 import org.godotengine.godot.gl.GLSurfaceView
 import org.godotengine.godot.plugin.GodotPluginRegistry
 
-fun Logwp(msg:String){
-    Log.v("godotwp",msg)
+fun Logwp(msg: String) {
+    Log.v("godotwp", msg)
 }
+
 class GodotWallpaper(private val context: Context) : GodotHost {
 
     private val mGodot: Godot by lazy { Godot.getInstance(context) }
-    var godotGLRenderViewLW:GodotGLRenderViewWP?=null
-    var wpPlugin:LiveWallpaper?=null
-    private var mSurfaceHolder: SurfaceHolder?=null
+    var godotGLRenderViewLW: GodotGLRenderViewWP? = null
+    var wpPlugin: LiveWallpaper? = null
+    private var mSurfaceHolder: SurfaceHolder? = null
+    private var isNativeEngineInitialized = false
 
-    fun onCreate(){
+    fun onCreate() {
         mGodot.onStart(this)
     }
 
-    fun InitNativeEngine(){
-        if (!mGodot.initEngine(this, emptyList())) {
-            throw IllegalStateException("Unable to initialize engine native layer");
-        }
-    }
-
-    fun SetSurfaceHolder(holder: SurfaceHolder){
-        mSurfaceHolder=holder
-    }
-
-    fun InitRenderView(){
-//        if (godot.onInitRenderView(this) == null) {
-//            throw IllegalStateException("Unable to initialize engine render view")
-//        }
-        godotGLRenderViewLW = object : GodotGLRenderViewWP(context,  mGodot) {
-            override fun getHolder(): SurfaceHolder {
-                return mSurfaceHolder!!
+    fun InitNativeEngine() {
+        if (!isNativeEngineInitialized) {
+            if (!mGodot.initEngine(this, emptyList())) {
+                throw IllegalStateException("Unable to initialize engine native layer")
             }
-        }.apply {
-            PreRender()
-            setRenderer(GetRenderer())
-            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            isNativeEngineInitialized = true
         }
-        mGodot.renderView = godotGLRenderViewLW
-        InitPlugins()
     }
 
-    fun SurfaceUpdated(){
-        godotGLRenderViewLW?.surfaceDestroyed(mSurfaceHolder!!)
-        godotGLRenderViewLW?.surfaceCreated(mSurfaceHolder!!)
+    fun SetSurfaceHolder(holder: SurfaceHolder) {
+        mSurfaceHolder = holder
     }
 
-    fun InitPlugins(){
+    fun InitRenderView() {
+        if (godotGLRenderViewLW == null) {
+            godotGLRenderViewLW = object : GodotGLRenderViewWP(context, mGodot) {
+                override fun getHolder(): SurfaceHolder {
+                    return mSurfaceHolder!!
+                }
+            }.apply {
+                PreRender()
+                setRenderer(GetRenderer())
+                renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            }
+            mGodot.renderView = godotGLRenderViewLW
+            InitPlugins()
+        } else {
+            SurfaceUpdated()
+        }
+    }
+
+    fun SurfaceUpdated() {
+        mSurfaceHolder?.let { holder ->
+            godotGLRenderViewLW?.surfaceDestroyed(holder)
+            godotGLRenderViewLW?.surfaceCreated(holder)
+        }
+    }
+
+    fun InitPlugins() {
         mGodot.renderView?.queueOnRenderThread {
             for (plugin in GodotPluginRegistry.getPluginRegistry().allPlugins) {
                 plugin.onRegisterPluginWithGodotNative()
-                if (plugin.pluginName=="LiveWallpaper") {
-                    wpPlugin= plugin as LiveWallpaper?
+                if (plugin.pluginName == "LiveWallpaper") {
+                    wpPlugin = plugin as LiveWallpaper?
                 }
             }
         }
@@ -72,24 +80,27 @@ class GodotWallpaper(private val context: Context) : GodotHost {
         }
     }
 
-    fun Pause(){
+    fun Pause() {
         mGodot.onPause(this)
     }
 
-    fun Resume(){
-//        godotGLRenderViewLW!!.GetRenderer().SyncRendState.signalSurfaceReady()
+    fun Resume() {
         mGodot.onResume(this)
     }
 
-    fun Destroy(){
-        mGodot.onDestroy(this)
+    fun Destroy() {
+        try {
+            mGodot.onDestroy(this)
+        } catch (e: Exception) {
+            Log.e("godotwp", "Error during Godot.onDestroy", e)
+        }
+        godotGLRenderViewLW = null
+        isNativeEngineInitialized = false
     }
-
 
     override fun getActivity() = null
 
     override fun getGodot(): Godot {
         return mGodot
     }
-
 }

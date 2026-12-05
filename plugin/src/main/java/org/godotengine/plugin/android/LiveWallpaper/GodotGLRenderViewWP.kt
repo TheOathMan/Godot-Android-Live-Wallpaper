@@ -67,17 +67,13 @@ import org.godotengine.plugin.android.LiveWallpaper.gl.GodotRenderer
  * bit depths). Failure to do so would result in an EGL_BAD_MATCH error.
  */
 
-
-
-
 @SuppressLint("ViewConstructor")
 open class GodotGLRenderViewWP(
-    private val context:Context,
+    private val context: Context,
     private val godot: Godot
-) :
-    GLSurfaceViewWP(context), GodotRenderView {
+) : GLSurfaceViewWP(context), GodotRenderView {
 
-    private val inputHandler: GodotInputHandler = GodotInputHandler(context,godot)
+    private val inputHandler: GodotInputHandler = GodotInputHandler(context, godot)
     private val godotRenderer: GodotRenderer = GodotRenderer()
     private val customPointerIcons = SparseArray<PointerIcon>()
 
@@ -105,17 +101,22 @@ open class GodotGLRenderViewWP(
         resumeGLThread()
     }
 
-    override fun onActivityDestroyed() {
-        requestRenderThreadExitAndWait();
-    }
+//    override fun onActivityDestroyed() {
+//        requestRenderThreadExitAndWait()
+//    }
 
     override fun onActivityResumed() {
         queueEvent {
-
             // Resume the renderer
             godotRenderer.onActivityResumed()
             GodotLib.focusin()
         }
+    }
+
+    @Suppress("unused", "UNUSED_PARAMETER")
+    override fun blockingExitRenderer(timeoutMs: Long): Boolean {
+        requestRenderThreadExitAndWait()
+        return true
     }
 
     override fun getInputHandler(): GodotInputHandler {
@@ -210,6 +211,10 @@ open class GodotGLRenderViewWP(
         }
     }
 
+    override fun canCapturePointer(): Boolean {
+        TODO("Not yet implemented")
+    }
+
     override fun onResolvePointerIcon(me: MotionEvent, pointerIndex: Int): PointerIcon {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             pointerIcon
@@ -221,7 +226,7 @@ open class GodotGLRenderViewWP(
         isFocusableInTouchMode = false
 
         setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-        setEGLContextClientVersion(2);
+        setEGLContextClientVersion(2)
     }
 
     override fun startRenderer() {
