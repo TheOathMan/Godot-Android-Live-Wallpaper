@@ -91,11 +91,19 @@ class LiveWallpaperService : WallpaperService() {
         ) {
             super.onSurfaceChanged(surfaceHolder, format, width, height)
             mSurfaceHolder = surfaceHolder
-            mGodotWallpaper?.SurfaceUpdated()
-            Logwp("[Engine$engineRun] onSurfaceChanged")
+            if (mGodotWallpaper?.IsVulkan() == true) {
+                if (this === topEngine) {
+                    mGodotWallpaper?.SetSurfaceHolder(surfaceHolder)
+                    mGodotWallpaper?.SurfaceUpdated(width, height)
+                }
+            } else {
+                mGodotWallpaper?.SurfaceUpdated()
+            }
+            Logwp("[Engine$engineRun] onSurfaceChanged $width x $height")
         }
 
         override fun onSurfaceDestroyed(surfaceHolder: SurfaceHolder) {
+            mGodotWallpaper?.SurfaceDestroyed(surfaceHolder)
             super.onSurfaceDestroyed(surfaceHolder)
             mSurfaceNeedsUpdate = true
             Logwp("[Engine$engineRun] onSurfaceDestroyed")

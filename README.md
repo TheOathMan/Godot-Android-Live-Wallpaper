@@ -23,6 +23,7 @@ This project template is from [`Android Plugin Template`](https://github.com/m4g
 ## Before Export
 * Go to Project -> Install Android Build Template.
 * From Project -> Export -> Android, Enable 'Use Gradle Build'.
+* **Vulkan renderers (Mobile / Forward+):** disable `display/window/frame_pacing/android/enable_frame_pacing` (Project Settings -> Display -> Window -> Frame Pacing -> Android). Godot's frame pacing library (Swappy) needs an Activity, which a wallpaper service doesn't have, so the wallpaper process aborts on its first frame otherwise. A feature-tag override (e.g. `enable_frame_pacing.wallpaper=false`) is enough if only the wallpaper export uses Vulkan. The export plugin prints an error if it's still on.
 
 ## How to use
 Once the `LiveWallpaper` node has been added to the scene. You can:
@@ -94,8 +95,7 @@ This plugin restores them in a separate class. All changes are marked `[WP]` in 
 **Scope:** `GLSurfaceViewWP` is only used when your app is running **as a live wallpaper**.
 When your app runs normally, it uses Godot's own `GLSurfaceView` and is unaffected.
 
-**Requirements:** Because this is an OpenGL ES `GLSurfaceView`, the plugin works only with
-the **Compatibility** renderer. **Vulkan (Forward+ / Mobile) is not supported.**
+**Requirements:** `GLSurfaceViewWP` is used with the **Compatibility** renderer (OpenGL ES).
 
 **What this means for you:**
 - This is a workaround, not an officially supported Godot or Android approach.
@@ -106,3 +106,26 @@ the **Compatibility** renderer. **Vulkan (Forward+ / Mobile) is not supported.**
 - Please report stalls, black screens or ANRs with device and Android version details.
 
 The file is derived from Godot (MIT) and AOSP (Apache 2.0); original notices are preserved.
+
+## Technical Disclaimer: Vulkan render path
+
+With the **Mobile** or **Forward+** renderer, the plugin uses its own Vulkan render view
+(`plugin/src/main/java/org/godotengine/plugin/android/LiveWallpaper/vk/`). The renderer is
+picked automatically from the project settings via `GodotLib.getRendererInfo()`, so the
+same plugin build works for Compatibility and Vulkan exports.
+
+**Why a copy:** Godot's `GodotVulkanRenderView`, `VkSurfaceView`, `VkThread` and `VkRenderer`
+are `internal` and expect their own `SurfaceView`. `VkThreadWP` and `VkRendererWP` are
+modeled after Godot 4.7.2's versions; the wallpaper engine hands its surface to the render
+thread, and `GodotLib.resize(surface, ...)` lets Godot rebuild the swapchain whenever the
+wallpaper surface changes (`DisplayServerAndroid::reset_window`). On surface destruction the
+render thread is blocked for up to 500 ms until the current frame is done.
+
+**What this means for you:**
+- Like the GL path, this depends on Godot's Android internals and may need updating when
+  Godot changes its Vulkan render thread.
+- Frame pacing (Swappy) must be off for the wallpaper export, see [Before Export](#before-export).
+- Tested on a Galaxy S21 FE (Adreno 660, Android 16) with Godot 4.7.2 and the Mobile
+  renderer: stable 30 fps (capped with `Engine.max_fps`), surviving screen off/on, lock
+  screen and app updates. Memory use was about 280 MB vs. about 215 MB with Compatibility
+  in the same project.
