@@ -212,7 +212,7 @@ open class GodotGLRenderViewWP(
     }
 
     override fun canCapturePointer(): Boolean {
-        TODO("Not yet implemented")
+        return false
     }
 
     override fun onResolvePointerIcon(me: MotionEvent, pointerIndex: Int): PointerIcon {
