@@ -45,7 +45,7 @@ android {
 
 
 dependencies {
-    implementation("org.godotengine:godot:4.7.2.stable")
+    implementation("org.godotengine:godot:4.8.0.stable")
 }
 
 // BUILD TASKS DEFINITION
