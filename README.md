@@ -67,7 +67,7 @@ compile "Wallpaper Name" "path/to/your/thumbnail.png"
 ## Known Issues
 * Setting the app as a live wallpaper for the lock screen, home screen, or both will always set it to both in Android 14. A workaround is to set it manually from the device wallpaper settings.
 
-* Samsung's One UI launcher doesn't call the [`onOffsetsChanged()`](https://developer.android.com/reference/android/service/wallpaper/WallpaperService.Engine#onOffsetsChanged(float,%20float,%20float,%20float,%20int,%20int)) callback. This has been seen on Samsung devices for years, from the Note 8 to the Galaxy S23, so the `homescreen_count_updated` and `on_offsets_changed` signals don't work on stock Samsung launchers. Switching to a third-party launcher fixes it, but that's not practical for production, so I recommend emulating home screen scrolling with Godot's touch input instead.
+* Samsung's One UI launcher doesn't call the [`onOffsetsChanged()`](https://developer.android.com/reference/android/service/wallpaper/WallpaperService.Engine#onOffsetsChanged(float,%20float,%20float,%20float,%20int,%20int)) callback. This has been seen on Samsung devices for years, from the Note 8 to the Galaxy S23, so the `homescreen_count_updated` and `on_offsets_changed` signals don't work on stock Samsung launchers. Switching to a third-party launcher fixes it, but that's not practical for production, so I recommend emulating home screen scrolling with Godot's touch input instead. Reported by [@skeddles](https://github.com/skeddles) in [#2](https://github.com/TheOathMan/Godot-Android-Live-Wallpaper/issues/2).
 
 * **Glow leaks native memory on Android (Compatibility renderer).** On Godot 4.7.2 with an Adreno 660 GPU, glow leaks about 0.3 MB per frame, so the wallpaper process is killed for running out of memory after a few minutes. It also happens in a normal activity, so the plugin isn't the cause. Disabling `Environment.glow_enabled` fixes it. Reported by [@thojaw](https://github.com/thojaw) in [#6](https://github.com/TheOathMan/Godot-Android-Live-Wallpaper/issues/6).
 
@@ -80,52 +80,6 @@ compile "Wallpaper Name" "path/to/your/thumbnail.png"
 * The plugin runs in the background, so be mindful of memory usage and power consumption once your app starts running as a live wallpaper. The plugin provides callback signals such as 'trim_memory' and 'visibility_changed'. Although the app pauses when it is no longer visible, ensure that you do not run intensive tasks when it becomes visible again.
 
 
-## Technical Disclaimer: Modified GLSurfaceView
+## Technical Disclaimer
 
-This plugin ships a **modified copy of Godot's `GLSurfaceView`**
-(`plugin/src/main/java/org/godotengine/plugin/android/LiveWallpaper/gl/GLSurfaceViewWP.java`).
-
-**Why:** A live wallpaper runs inside Android's `WallpaperService.Engine`, whose surface
-lifecycle requires the render thread to be synchronized with surface create/destroy,
-pause/resume and resize events. Android's original `GLSurfaceView` did this by blocking
-the calling thread until the GL thread finished. Godot removed those waits to fix ANRs and
-StrictMode violations reported in Google Play Console, which breaks wallpaper rendering.
-This plugin restores them in a separate class. All changes are marked `[WP]` in the file.
-
-**Scope:** `GLSurfaceViewWP` is only used when your app is running **as a live wallpaper**.
-When your app runs normally, it uses Godot's own `GLSurfaceView` and is unaffected.
-
-**Requirements:** `GLSurfaceViewWP` is used with the **Compatibility** renderer (OpenGL ES).
-
-**What this means for you:**
-- This is a workaround, not an officially supported Godot or Android approach.
-- Wallpaper lifecycle events can block the calling thread while the GL thread finishes its
-  work, so a stalled render thread may cause ANRs in the wallpaper process.
-- Behavior may vary across devices, Android versions and launchers, and may need updating
-  when Godot changes its Android rendering code.
-- Please report stalls, black screens or ANRs with device and Android version details.
-
-The file is derived from Godot (MIT) and AOSP (Apache 2.0); original notices are preserved.
-
-## Technical Disclaimer: Vulkan render path
-
-With the **Mobile** or **Forward+** renderer, the plugin uses its own Vulkan render view
-(`plugin/src/main/java/org/godotengine/plugin/android/LiveWallpaper/vk/`). The renderer is
-picked automatically from the project settings via `GodotLib.getRendererInfo()`, so the
-same plugin build works for Compatibility and Vulkan exports.
-
-**Why a copy:** Godot's `GodotVulkanRenderView`, `VkSurfaceView`, `VkThread` and `VkRenderer`
-are `internal` and expect their own `SurfaceView`. `VkThreadWP` and `VkRendererWP` are
-modeled after Godot 4.7.2's versions; the wallpaper engine hands its surface to the render
-thread, and `GodotLib.resize(surface, ...)` lets Godot rebuild the swapchain whenever the
-wallpaper surface changes (`DisplayServerAndroid::reset_window`). On surface destruction the
-render thread is blocked for up to 500 ms until the current frame is done.
-
-**What this means for you:**
-- Like the GL path, this depends on Godot's Android internals and may need updating when
-  Godot changes its Vulkan render thread.
-- Frame pacing (Swappy) must be off for the wallpaper export, see [Before Export](#before-export).
-- Tested on a Galaxy S21 FE (Adreno 660, Android 16) with Godot 4.7.2 and the Mobile
-  renderer: stable 30 fps (capped with `Engine.max_fps`), surviving screen off/on, lock
-  screen and app updates. Memory use was about 280 MB vs. about 215 MB with Compatibility
-  in the same project.
+The plugin uses modified copies of Godot's Android rendering code: `GLSurfaceViewWP` for the **Compatibility** (OpenGL ES) renderer and `VkThreadWP`/`VkRendererWP` for **Mobile** or **Forward+** (Vulkan) exports. These implementations synchronize wallpaper lifecycle events with the render thread, which requires custom synchronization, internal Godot APIs and Android surface handling that are unsupported workarounds and may need updates when Godot or Android changes. Normal app execution uses Godot's standard rendering classes, and [Swappy frame pacing](#before-export) must be disabled for wallpaper exports. Rendering behavior and memory use may vary by device or Android version; report stalls, black screens or ANRs with device details.
